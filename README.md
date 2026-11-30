@@ -1,16 +1,31 @@
-# Retrieval-Augmented QA System
+# RAG for open-domain QA: encoder-decoder vs decoder-only
 
-A complete implementation of a retrieval-augmented generation (RAG) system for open-domain question answering, comparing encoder-decoder (T5) and decoder-only (causal) language models.
+Most production RAG uses decoder-only chat models; much of the original RAG research used encoder-decoder models like T5. This repo is one testbed to compare them fairly — **same retrievers, same passages, same metrics** — and to measure how much of the answer quality comes from the retriever versus the generator.
 
-## Overview
+<p><a href="https://shreyansjain04.github.io/projects/rag-qa/"><b>Project write-up</b></a></p>
 
-This system implements:
-- **Multiple retrieval methods**: BM25 (lexical), FAISS (dense), Hybrid (BM25 + Dense), and optional cross-encoder reranking
-- **Two model architectures**: 
-  - T5 (encoder-decoder) with LoRA fine-tuning
-  - Causal LLMs (decoder-only) with QLoRA fine-tuning
-- **Three datasets**: SQuAD v1.1, TriviaQA, and Natural Questions
-- **Comprehensive evaluation**: Comparison of retrieval vs. no-retrieval baselines
+```mermaid
+flowchart LR
+  Q(["Question"]) --> R{"Retriever"}
+  R -->|BM25| P["Top-k passages"]
+  R -->|FAISS · bge-small| P
+  R -->|Hybrid| P
+  P -.->|optional| X["Cross-encoder<br/>rerank"]
+  P --> G1["Flan-T5-large<br/>+ LoRA"]
+  X -.-> G1
+  P --> G2["Mistral-7B-Instruct<br/>+ QLoRA"]
+  X -.-> G2
+  G1 & G2 --> E["EM · F1 · Recall@k · latency<br/>vs no-retrieval baseline"]
+```
+
+| | |
+|---|---|
+| **Retrievers** | BM25 (lexical), FAISS dense (`BAAI/bge-small-en-v1.5`), hybrid fusion, optional MiniLM cross-encoder reranker |
+| **Generators** | `google/flan-t5-large` with LoRA · `mistralai/Mistral-7B-Instruct-v0.2` with QLoRA |
+| **Datasets** | SQuAD v1.1, TriviaQA, Natural Questions |
+| **Metrics** | exact match, token F1, Recall@k, latency per query |
+
+**Status:** the pipeline and evaluation are complete on SQuAD v1.1; the first runs (below) are a baseline, not a final comparison. On SQuAD dev with 20 passages, dense retrieval finds the gold passage more often than the hybrid (24% vs 19% Recall@20), and one epoch of fine-tuning roughly doubled exact match for the hybrid setup.
 
 ## Project Structure
 
@@ -206,4 +221,6 @@ These preliminary numbers illustrate how dense and hybrid retrieval trade off EM
 ## Future Improvements
 - [ ] Trainable retriever (end-to-end fine-tuning)
 
+---
 
+<sub>More projects at <a href="https://shreyansjain04.github.io">shreyansjain04.github.io</a>.</sub>
